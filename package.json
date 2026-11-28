@@ -41,5 +41,13 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.18.4"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kapibalawang-max/dsh-capybara-theme.git"
+  },
+  "homepage": "https://github.com/kapibalawang-max/dsh-capybara-theme#readme",
+  "bugs": {
+    "url": "https://github.com/kapibalawang-max/dsh-capybara-theme/issues"
   }
 }
