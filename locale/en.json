@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "title": "Native Deep Dive",
+    "description": "Folds the three columns into rounded cards and ships five color presets."
+  },
+  "nav": "Native Deep Dive",
+  "title": "Native Deep Dive",
+  "desc": "Pick a color set for the interface.",
+  "presetDefault": "Default",
+  "presetMist": "Mist",
+  "presetMoss": "Moss",
+  "presetVine": "Wisteria",
+  "presetClay": "Clay",
+  "footnote": "Takes effect immediately — no refresh needed."
+}
