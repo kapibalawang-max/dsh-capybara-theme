@@ -10,9 +10,8 @@ window.__ModuleLoader__.load({
     const STYLE_ID = "dsh-capybara-theme-styles";
     const SKIN_ATTR = "data-capy-skin";
     const PRESET_ATTR = "data-capy-preset";
-    // 配色选择的本地存档键。宿主设置表单的取值白名单来自插件宿主侧 schema，
-    // 新增预设要等宿主进程重新加载才认识，所以这里以本地存档为准，
-    // 设置服务只作为首次的种子与尽力同步。
+    // 配色选择的本地缓存。设置是唯一真源，这份只用来在设置服务就绪之前先把
+    // 颜色画上，避免首屏闪一下默认配色。
     const STORE_KEY = "dsh-capybara-theme:preset";
     // 预设清单只保留这一份，设置页的磁贴顺序也从它取，避免多处各写一份后走样
     const PRESET_ORDER = ["default", "mist", "moss", "vine", "clay"];
@@ -84,11 +83,20 @@ window.__ModuleLoader__.load({
       /* 选中文字也用主题色，避免落到系统默认亮蓝 */
       "body[" + SKIN_ATTR + "] ::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3b6cf6) 26%, transparent); }",
 
-      /* ---------------- 2. 画布：外框留 8px、列间留 8px ---------------- */
-      "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]) {',
-      "  box-sizing: border-box !important;",
-      "  padding: var(--capy-gap) calc(var(--capy-gap) / 2) !important;",
-      "  gap: 0 !important;",
+      /* ---------------- 2. 画布 ----------------
+         外框的 padding 不能碰：宿主的顶栏/左竖栏、别的壳层皮肤画的标签条和导轨，
+         都是按外框留白定位的，改小就把卡片顶到它们下面去。留白交给外框，
+         卡片自己的内缩靠列的 margin 做，谁也不抢谁的位置。 */
+      /* 画布底色走令牌：外框和它上面的一切都读 --dsw-alias-bg-base，把它在 body 上设成画布色，
+         外框自己就画对了，不用拿结构选择器去猜哪个 div 才是外框（宿主一改结构就会静默失效）。 */
+      "body[" + SKIN_ATTR + "] {",
+      "  background: var(--capy-canvas);",
+      "  --dsw-alias-bg-base: var(--capy-canvas);",
+      "}",
+      /* 外框自己会被别的壳层皮肤刷成灰，令牌救不回来，只能直接给外框上色。
+         两条 :has 并列取其一（有右栏时命中前者，抽屉态命中后者），少一条宿主改版就少一半着色。 */
+      "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]),',
+      "body[" + SKIN_ATTR + '] div:has(> [class*="centerCol"]) {',
       "  background: var(--capy-canvas) !important;",
       "}",
 
@@ -98,12 +106,6 @@ window.__ModuleLoader__.load({
       "body[" + SKIN_ATTR + '] [data-rightbar-col] {',
       "  --dsw-alias-bg-base: var(--capy-surface);",
       "  --dsw-specific-sidebar-fill: var(--capy-surface);",
-      "  --dsw-radius-panel: var(--capy-radius-inner);",
-      "  --dsw-radius-xl: var(--capy-radius);",
-      "  --dsw-radius-lg: var(--capy-radius-inner);",
-      "  --dsw-radius-md: 8px;",
-      "  --dsw-radius-sm: var(--capy-radius-sm);",
-      "  margin: 0 calc(var(--capy-gap) / 2) !important;",
       "  background-color: var(--capy-surface) !important;",
       "  background-image: var(--capy-sheen) !important;",
       "  box-shadow: var(--capy-shadow) !important;",
@@ -111,10 +113,26 @@ window.__ModuleLoader__.load({
       "  border-radius: var(--capy-radius) !important;",
       "  overflow: hidden !important;",
       "}",
+      /* 外缘 8px、列间 4+4：圆角与外部留白都从卡片自己身上出。
+         右边和下边要减掉壳层皮肤自己那道留白（--cherry-gap），
+         否则 10 + 8 会叠成 18px，窗口四周一圈蓝边就不齐了。 */
+      "body[" + SKIN_ATTR + '] [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--cherry-gap, 0px)) var(--capy-gap) !important; }',
+      "body[" + SKIN_ATTR + '] [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--cherry-gap, 0px)) !important; }',
+      /* 右侧栏只在有宽度时才画卡片，否则会剩一块 0 宽的高亮条 */
+      "body[" + SKIN_ATTR + '] [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--cherry-gap, 0px)) calc(var(--capy-gap) - var(--cherry-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
+      /* 右栏收起时右侧没人交外边距，正文卡片得自己补到 8px，否则窗口左右两边一边 8 一边 4 */
+      "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]):not(:has([data-sidebar-right-panel][data-sidebar-right-open])) [class*="centerCol"] {',
+      "  margin-right: calc(var(--capy-gap) - var(--cherry-gap, 0px)) !important;",
+      "}",
 
       /* 左栏根节点原先按列宽定宽（比卡片宽 8px），右侧被卡片裁掉，
          导致内容右贴边。这里让它回到卡片宽度，左右留白对称。 */
       "body[" + SKIN_ATTR + '] [class*="sidebarCol"] [class*="_root"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }',
+      /* 输入框上方那道渐隐遮罩是宿主写死的纯白，深色卡看不出、浅色预设里就成了一条白带，
+         换成卡片底色，遮罩该起的作用（挡住滚上来的内容）不变。 */
+      "body[" + SKIN_ATTR + '] [class*="composerSeat"] {',
+      "  background-image: linear-gradient(rgba(0, 0, 0, 0) 0px, var(--capy-surface) 28px) !important;",
+      "}",
       /* 插件管理页：标题条按页面底色刷、内容区却被另一层"卡片色"托着，
          两者之间露出一条色带接缝。这里把标题条和内容区统一成卡片底色。 */
       "body[" + SKIN_ATTR + '] [data-plugin-panel],',
@@ -127,7 +145,34 @@ window.__ModuleLoader__.load({
       "  border-radius: 0 var(--capy-radius) var(--capy-radius) 0 !important;",
       "}",
 
-      /* 右侧栏面板自身也收在同一条圆角里 */
+      /* 右侧栏面板就是那条列的卡片本身：四边贴满列的盒子（左/右/上/下都 0、宽度交给盒子），
+         圆角和底色直接接管。宽度不能写死 —— 宿主给的 --dsh-sidebar-right-panel-width 等于
+         列轨道宽，比列盒子还宽 8px，写死就会盖掉正文卡片一条边、右缘多让出一截。 */
+      /* 选择器写长是必要的：别的壳层皮肤用 body[...] [data-rightbar-col] [data-sidebar-right-panel]
+         带 !important 抢同一个元素的 right/bottom/background，同级比不过就白写。 */
+      "html body[" + SKIN_ATTR + '] [data-rightbar-col] [data-sidebar-right-session][data-sidebar-right-panel]' +
+        ':not([data-sidebar-right-panel="fullscreen"]) {',
+      "  top: 0 !important;",
+      "  right: 0 !important;",
+      "  bottom: 0 !important;",
+      "  left: 0 !important;",
+      "  width: auto !important;",
+      "  border-radius: var(--capy-radius) !important;",
+      "  background: var(--capy-surface) !important;",
+      "  box-shadow: var(--capy-shadow) !important;",
+      "}",
+      /* 全屏态是「这块面板占满整窗」，宿主的绝对定位会差出几像素（左边出去、右边留一条画布），
+         改成固定定位铺满视口，四边都不留缝。 */
+      "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-sidebar-right-panel="fullscreen"] {',
+      "  position: fixed !important;",
+      "  top: 0 !important;",
+      "  right: 0 !important;",
+      "  bottom: 0 !important;",
+      "  left: 0 !important;",
+      "  width: auto !important;",
+      "  border-radius: 0 !important;",
+      "}",
+      /* 抽屉里浮着的 dock 窗格各自一块小圆角，避免直角压在卡片上 */
       "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-pane],',
       "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-host="dock"],',
       "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-column] {',
@@ -188,22 +233,38 @@ window.__ModuleLoader__.load({
       document.body.setAttribute(PRESET_ATTR, preset);
     })();
 
+    function normalizePreset(value) {
+      return PRESET_ORDER.indexOf(value) >= 0 ? value : null;
+    }
+
+    // 设置里用户显式选过的那一层才算数；schema 的默认值不算，否则首次安装会把
+    // 本地缓存里已经选好的配色顶成默认。
     function readConfigPreset(scope) {
-      let value = null;
+      let snap = null;
+      try {
+        snap = scope && typeof scope.getSnapshot === "function" ? scope.getSnapshot() : null;
+      } catch (error) {
+        return null;
+      }
+      if (!snap) return null;
+      const user = snap.user ? snap.user.preset : undefined;
+      const picked = normalizePreset(user);
+      if (picked) return picked;
+      return normalizePreset(snap.value ? snap.value.preset : undefined);
+    }
+
+    function hasUserPreset(scope) {
       try {
         const snap = scope && typeof scope.getSnapshot === "function" ? scope.getSnapshot() : null;
-        value = snap ? snap.value : null;
+        return !!(snap && snap.user && normalizePreset(snap.user.preset));
       } catch (error) {
-        value = null;
+        return false;
       }
-      const preset = value && value.preset;
-      return PRESET_ORDER.indexOf(preset) >= 0 ? preset : "default";
     }
 
     function readStoredPreset() {
       try {
-        const value = window.localStorage.getItem(STORE_KEY);
-        return PRESET_ORDER.indexOf(value) >= 0 ? value : null;
+        return normalizePreset(window.localStorage.getItem(STORE_KEY));
       } catch (error) {
         return null;
       }
@@ -217,8 +278,15 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // 设置是唯一真源，本地缓存只负责首屏抢在设置就绪之前把颜色画上。
+    // 缓存里的值一律过白名单，写坏了的存档只会退回默认，不会把界面画成没有配色。
     function resolvePreset(scope) {
-      return readStoredPreset() || readConfigPreset(scope);
+      return readConfigPreset(scope) || readStoredPreset() || "default";
+    }
+
+    function writePreset(scope, preset) {
+      if (scope && typeof scope.set === "function") return scope.set("preset", preset);
+      return scope.mutate([{ op: "set", path: ["preset"], value: preset }]);
     }
 
     function paintPreset(preset) {
@@ -327,13 +395,26 @@ window.__ModuleLoader__.load({
       }, [scope]);
 
       const onPick = function (next) {
+        const previous = preset;
+        if (previous === next) return;
         writeStoredPreset(next);
         setPreset(next);
+        let result = null;
         try {
-          const result = scope.mutate([{ op: "set", path: ["preset"], value: next }]);
-          if (result && typeof result.catch === "function") result.catch(function () {});
+          result = writePreset(scope, next);
         } catch (error) {
-          /* 设置服务拒绝写入时保持原值 */
+          setPreset(previous);
+          writeStoredPreset(previous);
+          console.warn("[" + NS + "] 预设没能写进设置", error);
+          return;
+        }
+        if (result && typeof result.catch === "function") {
+          result.catch(function (error) {
+            // 设置没落盘就把界面退回上一个值，别让人以为已经保存
+            setPreset(previous);
+            writeStoredPreset(previous);
+            console.warn("[" + NS + "] 预设没能写进设置", error);
+          });
         }
       };
 
@@ -408,6 +489,19 @@ window.__ModuleLoader__.load({
           });
         } catch (error) {
           unsubscribe = null;
+        }
+        // 老版本只在本地缓存里存过选择，这里补写一次设置，让之后两边口径一致。
+        // 只在设置还停在默认值时才补：设置里已经有别的值（哪怕是文件写进来的）就不该被缓存盖掉。
+        if (!hasUserPreset(scope) && readConfigPreset(scope) === PRESET_ORDER[0]) {
+          const stored = readStoredPreset();
+          if (stored) {
+            try {
+              const result = writePreset(scope, stored);
+              if (result && typeof result.catch === "function") result.catch(function () {});
+            } catch (error) {
+              /* 设置服务不可用时继续用缓存，界面照常 */
+            }
+          }
         }
         return function () {
           if (typeof unsubscribe === "function") unsubscribe();
