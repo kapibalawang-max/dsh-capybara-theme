@@ -405,7 +405,8 @@ check("卸载：样式移除、标记清掉", () => {
   assert(!document.getElementById("dsh-capybara-theme-styles"), "卸载后样式还在 head 里");
   assert(!body.hasAttribute("data-capy-skin"), "卸载后 body 还带着皮肤标记");
   assert(!body.hasAttribute("data-capy-preset"), "卸载后 body 还带着配色标记");
-  return "清干净";
+  assert(record.unregistered === 1, `卸载后设置项没摘掉（摘了 ${record.unregistered || 0} 次），设置页会留下空白分区`);
+  return "清干净（含设置项）";
 });
 
 // ---------- 5. 配色写入路径 ----------

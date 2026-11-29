@@ -196,6 +196,43 @@ check("回归：设置接口拿不到也要上配色", () => {
   return "有兜底";
 });
 
+// ---- 5b. 2026-11-29 那批「和宿主抢」的修法不许回退 ----
+check("覆盖：皮肤规则都挂在 html 前缀下", () => {
+  // 宿主深色主题与别的壳层皮肤写 body[data-...]，同为 (0,1,1) 时只靠插入顺序取胜。
+  // 皮肤必须再挂一级元素，才能稳定压住宿主的同名令牌。
+  const stripped = css.split("html body[data-capy-skin]").join("");
+  const bare = stripped.match(/(^|[\s,>])body\[data-capy-skin\]/g) || [];
+  assert(bare.length === 0, `还有 ${bare.length} 条规则没挂 html 前缀，加载顺序一变就会被抢回去`);
+  assert(css.includes("html body[data-capy-skin]"), "SKIN_SELECTOR 丢了 html 前缀");
+  return "全部 (0,1,2) 起";
+});
+
+check("裁切：不替宿主决定 overflow", () => {
+  assert(!/overflow:\s*hidden\s*!important/.test(css), "又给列加了 overflow:hidden !important，越界的焦点环/下拉会被裁掉");
+  return "交给宿主";
+});
+
+check("选择器：_root 只认左栏直接子节点", () => {
+  const hit = /\[class\*="sidebarCol"\]\s*>\s*\[class\*="_root"\]/.test(css);
+  assert(hit, "_root 规则又写成后代选择器了（会误伤左栏里其它包的 *_root 节点）");
+  const loose = /\[class\*="sidebarCol"\]\s+\[class\*="_root"\]/.test(css);
+  assert(!loose, "还留着后代选择器版本");
+  return "直接子节点";
+});
+
+check("卸载：设置项注册挂在自己的 effect 里", () => {
+  const body = source.slice(source.indexOf('services.slots.inject("settings.section"') - 600, source.indexOf('services.slots.inject("settings.section"') + 1200);
+  assert(/ctx\.effect\(/.test(body), "settings.section 注册没包进 ctx.effect，卸载后会留下空白分区");
+  assert(/typeof off === "function"/.test(body), "没接住 slots.inject 返回的清理函数");
+  return "有清理器";
+});
+
+check("发布：包不再标 private", () => {
+  assert(pkg.private !== true, "package.json 还写着 private:true，装不进插件市场");
+  assert(typeof pkg.version === "string" && /^\d+\.\d+\.\d+/.test(pkg.version), `版本号不合规：${pkg.version}`);
+  return "v" + pkg.version;
+});
+
 // ---- 6. 包与补丁 ----
 check("包：发布清单里的文件都在", () => {
   const missing = (pkg.files || []).filter((rel) => !existsSync(join(root, rel)));

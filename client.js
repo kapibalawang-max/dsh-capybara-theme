@@ -57,14 +57,19 @@ window.__ModuleLoader__.load({
       footnote: "Takes effect immediately — no refresh needed.",
     };
 
+    // 皮肤规则统一挂 html 前缀。宿主自带的深色主题、别的壳层皮肤都写成 body[data-...]，
+    // 同为 (0,1,1) 时胜负只看谁后插入，换个加载顺序就会被别人抢回去；多挂一级元素后
+    // 这些规则是 (0,1,2)，深色预设再叠一层是 (0,3,2)，谁先谁后都压得住。
+    const SKIN_SELECTOR = "html body[" + SKIN_ATTR + "]";
+
     // 下面两组规则由 PALETTE 生成，别手写回去（改一处漏一处就是配色对不上的根源）。
     const PRESET_TOKEN_CSS = PRESET_ORDER.filter(function (name) {
       return name !== "default";
     }).flatMap(function (name) {
       const pair = PALETTE[name];
       return [
-        "body[" + SKIN_ATTR + "][" + PRESET_ATTR + '="' + name + '"] { --capy-canvas: ' + pair.light.canvas + "; --capy-surface: " + pair.light.surface + "; }",
-        "body[" + SKIN_ATTR + "][" + PRESET_ATTR + '="' + name + '"][data-ds-dark-theme] { --capy-canvas: ' + pair.dark.canvas + "; --capy-surface: " + pair.dark.surface + "; }",
+        SKIN_SELECTOR + "[" + PRESET_ATTR + '="' + name + '"] { --capy-canvas: ' + pair.light.canvas + "; --capy-surface: " + pair.light.surface + "; }",
+        SKIN_SELECTOR + "[" + PRESET_ATTR + '="' + name + '"][data-ds-dark-theme] { --capy-canvas: ' + pair.dark.canvas + "; --capy-surface: " + pair.dark.surface + "; }",
       ];
     });
 
@@ -72,13 +77,13 @@ window.__ModuleLoader__.load({
       const pair = PALETTE[name];
       return [
         '.capy-tile[data-preset="' + name + '"] .capy-tile__pane { --p-canvas: ' + pair.light.canvas + "; --p-card: " + pair.light.surface + "; }",
-        "body[" + SKIN_ATTR + '][data-ds-dark-theme] .capy-tile[data-preset="' + name + '"] .capy-tile__pane { --p-canvas: ' + pair.dark.canvas + "; --p-card: " + pair.dark.surface + "; }",
+        SKIN_SELECTOR + '[data-ds-dark-theme] .capy-tile[data-preset="' + name + '"] .capy-tile__pane { --p-canvas: ' + pair.dark.canvas + "; --p-card: " + pair.dark.surface + "; }",
       ];
     });
 
     const CSS = [
       /* ---------------- 1. 配色令牌 ---------------- */
-      "body[" + SKIN_ATTR + "] {",
+      SKIN_SELECTOR + " {",
       "  --capy-radius: 14px;",
       "  --capy-radius-inner: 10px;",
       "  --capy-radius-sm: 6px;",
@@ -91,7 +96,7 @@ window.__ModuleLoader__.load({
       "  --capy-shadow: inset 0 0 0 0.5px rgba(17, 20, 28, 0.05), 0 1px 2px rgba(17, 20, 28, 0.04), 0 10px 24px rgba(17, 20, 28, 0.05);",
       "  --capy-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(17, 20, 28, 0.018) 100%);",
       "}",
-      "body[" + SKIN_ATTR + "][data-ds-dark-theme] {",
+      SKIN_SELECTOR + "[data-ds-dark-theme] {",
       "  --capy-canvas: #08090b;",
       "  --capy-surface: #1c2027;",
       "  --capy-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.11), 0 14px 30px rgba(0, 0, 0, 0.55);",
@@ -101,7 +106,7 @@ window.__ModuleLoader__.load({
       ...PRESET_TOKEN_CSS,
 
       /* 选中文字也用主题色，避免落到系统默认亮蓝 */
-      "body[" + SKIN_ATTR + "] ::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3b6cf6) 26%, transparent); }",
+      SKIN_SELECTOR + " ::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3b6cf6) 26%, transparent); }",
 
       /* ---------------- 2. 画布 ----------------
          外框的 padding 不能碰：宿主的顶栏/左竖栏、别的壳层皮肤画的标签条和导轨，
@@ -109,21 +114,21 @@ window.__ModuleLoader__.load({
          卡片自己的内缩靠列的 margin 做，谁也不抢谁的位置。 */
       /* 画布底色走令牌：外框和它上面的一切都读 --dsw-alias-bg-base，把它在 body 上设成画布色，
          外框自己就画对了，不用拿结构选择器去猜哪个 div 才是外框（宿主一改结构就会静默失效）。 */
-      "body[" + SKIN_ATTR + "] {",
+      SKIN_SELECTOR + " {",
       "  background: var(--capy-canvas);",
       "  --dsw-alias-bg-base: var(--capy-canvas);",
       "}",
       /* 外框自己会被别的壳层皮肤刷成灰，令牌救不回来，只能直接给外框上色。
          两条 :has 并列取其一（有右栏时命中前者，抽屉态命中后者），少一条宿主改版就少一半着色。 */
-      "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]),',
-      "body[" + SKIN_ATTR + '] div:has(> [class*="centerCol"]) {',
+      SKIN_SELECTOR + ' div:has(> [data-rightbar-col]),',
+      SKIN_SELECTOR + ' div:has(> [class*="centerCol"]) {',
       "  background: var(--capy-canvas) !important;",
       "}",
 
       /* ---------------- 3. 三张卡片 ---------------- */
-      "body[" + SKIN_ATTR + '] [class*="sidebarCol"],',
-      "body[" + SKIN_ATTR + '] [class*="centerCol"],',
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] {',
+      SKIN_SELECTOR + ' [class*="sidebarCol"],',
+      SKIN_SELECTOR + ' [class*="centerCol"],',
+      SKIN_SELECTOR + ' [data-rightbar-col] {',
       "  --dsw-alias-bg-base: var(--capy-surface);",
       "  --dsw-specific-sidebar-fill: var(--capy-surface);",
       "  background-color: var(--capy-surface) !important;",
@@ -131,36 +136,40 @@ window.__ModuleLoader__.load({
       "  box-shadow: var(--capy-shadow) !important;",
       "  border: 0 !important;",
       "  border-radius: var(--capy-radius) !important;",
-      "  overflow: hidden !important;",
+      /* 这里故意不写 overflow:hidden。三列的裁切宿主自己已经在做（左栏/中栏自带
+         overflow:hidden），我们再叠一条 !important 只会把「从列里越界画出来的东西」
+         （焦点环、行内下拉、拖拽预览）一起裁掉，宿主以后改回 visible 也会被我们压住。 */
       "}",
       /* 外缘 8px、列间 4+4：圆角与外部留白都从卡片自己身上出。
          右边和下边要减掉壳层自己那道留白（--capy-shell-gap，默认 0），
          否则 10 + 8 会叠成 18px，窗口四周一圈蓝边就不齐了。 */
-      "body[" + SKIN_ATTR + '] [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; }',
-      "body[" + SKIN_ATTR + '] [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important; }',
+      SKIN_SELECTOR + ' [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; }',
+      SKIN_SELECTOR + ' [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important; }',
       /* 右侧栏只在有宽度时才画卡片，否则会剩一块 0 宽的高亮条 */
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
+      SKIN_SELECTOR + ' [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
       /* 右栏收起时右侧没人交外边距，正文卡片得自己补到 8px，否则窗口左右两边一边 8 一边 4 */
-      "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]):not(:has([data-sidebar-right-panel][data-sidebar-right-open])) [class*="centerCol"] {',
+      SKIN_SELECTOR + ' div:has(> [data-rightbar-col]):not(:has([data-sidebar-right-panel][data-sidebar-right-open])) [class*="centerCol"] {',
       "  margin-right: calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important;",
       "}",
 
       /* 左栏根节点原先按列宽定宽（比卡片宽 8px），右侧被卡片裁掉，
-         导致内容右贴边。这里让它回到卡片宽度，左右留白对称。 */
-      "body[" + SKIN_ATTR + '] [class*="sidebarCol"] [class*="_root"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }',
+         导致内容右贴边。这里让它回到卡片宽度，左右留白对称。
+         用「直接子节点」限定：_root 是宿主 CSS Modules 的通用后缀，写成后代选择器
+         会连左栏里其它包里叫 *_root 的节点一起改宽。 */
+      SKIN_SELECTOR + ' [class*="sidebarCol"] > [class*="_root"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }',
       /* 输入框上方那道渐隐遮罩是宿主写死的纯白，深色卡看不出、浅色预设里就成了一条白带，
          换成卡片底色，遮罩该起的作用（挡住滚上来的内容）不变。 */
-      "body[" + SKIN_ATTR + '] [class*="composerSeat"] {',
+      SKIN_SELECTOR + ' [class*="composerSeat"] {',
       "  background-image: linear-gradient(rgba(0, 0, 0, 0) 0px, var(--capy-surface) 28px) !important;",
       "}",
       /* 插件管理页：标题条按页面底色刷、内容区却被另一层"卡片色"托着，
          两者之间露出一条色带接缝。这里把标题条和内容区统一成卡片底色。 */
-      "body[" + SKIN_ATTR + '] [data-plugin-panel],',
-      "body[" + SKIN_ATTR + '] [data-plugin-body],',
-      "body[" + SKIN_ATTR + '] [class*="pageBar"]::before { background: var(--capy-surface) !important; }',
+      SKIN_SELECTOR + ' [data-plugin-panel],',
+      SKIN_SELECTOR + ' [data-plugin-body],',
+      SKIN_SELECTOR + ' [class*="pageBar"]::before { background: var(--capy-surface) !important; }',
 
       /* 抽屉模式下左栏是浮层，不参与画布留白 */
-      "body[" + SKIN_ATTR + '] div[data-sidebar-drawer] [class*="sidebarCol"] {',
+      SKIN_SELECTOR + ' div[data-sidebar-drawer] [class*="sidebarCol"] {',
       "  margin: 0 !important;",
       "  border-radius: 0 var(--capy-radius) var(--capy-radius) 0 !important;",
       "}",
@@ -183,7 +192,7 @@ window.__ModuleLoader__.load({
       "}",
       /* 全屏态是「这块面板占满整窗」，宿主的绝对定位会差出几像素（左边出去、右边留一条画布），
          改成固定定位铺满视口，四边都不留缝。 */
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-sidebar-right-panel="fullscreen"] {',
+      SKIN_SELECTOR + ' [data-rightbar-col] [data-sidebar-right-panel="fullscreen"] {',
       "  position: fixed !important;",
       "  top: 0 !important;",
       "  right: 0 !important;",
@@ -193,9 +202,9 @@ window.__ModuleLoader__.load({
       "  border-radius: 0 !important;",
       "}",
       /* 抽屉里浮着的 dock 窗格各自一块小圆角，避免直角压在卡片上 */
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-pane],',
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-host="dock"],',
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] [data-dockkit-column] {',
+      SKIN_SELECTOR + ' [data-rightbar-col] [data-dockkit-pane],',
+      SKIN_SELECTOR + ' [data-rightbar-col] [data-dockkit-host="dock"],',
+      SKIN_SELECTOR + ' [data-rightbar-col] [data-dockkit-column] {',
       "  border-radius: var(--capy-radius-inner) !important;",
       "}",
 
@@ -573,23 +582,31 @@ window.__ModuleLoader__.load({
       }, "dsh-capybara-theme: locale");
 
       if (scope) {
-        services.slots.inject("settings.section", function () {
-          return services.slots.register(
-            {
-              name: "settings.section",
-              id: "capybara-theme",
-              order: 15,
-              label: function () {
-                return t("nav");
+        /* 注册挂在自己的 effect 里：皮肤被卸载（或设置页那个插槽重新声明）时，
+           这一项跟着一起摘掉，不会在设置页留下一个点开是空白的分区。
+           slots.inject 自己返回的就是清理函数，这里显式接住并交回去。 */
+        ctx.effect(function () {
+          const off = services.slots.inject("settings.section", function () {
+            return services.slots.register(
+              {
+                name: "settings.section",
+                id: "capybara-theme",
+                order: 15,
+                label: function () {
+                  return t("nav");
+                },
+                locale: NS,
+                inject: function () {
+                  return { scope: scope, t: t };
+                },
               },
-              locale: NS,
-              inject: function () {
-                return { scope: scope, t: t };
-              },
-            },
-            PresetSection
-          );
-        });
+              PresetSection
+            );
+          });
+          return function () {
+            if (typeof off === "function") off();
+          };
+        }, "dsh-capybara-theme: settings section");
       }
     }
 
