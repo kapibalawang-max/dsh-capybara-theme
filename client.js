@@ -16,16 +16,14 @@ window.__ModuleLoader__.load({
     // 预设清单只保留这一份，设置页的磁贴顺序也从它取，避免多处各写一份后走样
     const PRESET_ORDER = ["default", "mist", "moss", "vine", "clay"];
 
-    const FALLBACK = {
-      nav: "原生改造",
-      title: "原生改造",
-      desc: "为界面选择一套配色。",
-      presetDefault: "默认",
-      presetMist: "雾蓝",
-      presetMoss: "苔绿",
-      presetVine: "藤紫",
-      presetClay: "陶橙",
-      footnote: "选好立即生效，无需刷新。",
+    // 颜色也只有这一份：预设颜色令牌与设置页磁贴上的小色块都从这里生成，
+    // 不再"令牌写一套、缩略图手抄一套"，改色只改这里。
+    const PALETTE = {
+      default: { light: { canvas: "#dfe3ea", surface: "#ffffff" }, dark: { canvas: "#08090b", surface: "#1c2027" } },
+      mist: { light: { canvas: "#c2e5ff", surface: "#e6f1ff" }, dark: { canvas: "#0d1520", surface: "#17212f" } },
+      moss: { light: { canvas: "#c4e8d1", surface: "#e6f5ea" }, dark: { canvas: "#0e1512", surface: "#17221c" } },
+      vine: { light: { canvas: "#e1d9ff", surface: "#f0e9ff" }, dark: { canvas: "#14121f", surface: "#221b2e" } },
+      clay: { light: { canvas: "#ffdfb5", surface: "#ffeddb" }, dark: { canvas: "#17120e", surface: "#261c13" } },
     };
 
     const ZH = {
@@ -37,8 +35,13 @@ window.__ModuleLoader__.load({
       presetMoss: "苔绿",
       presetVine: "藤紫",
       presetClay: "陶橙",
+      presetGroup: "配色",
+      saveFailed: "没能保存，已退回上一个配色。",
       footnote: "选好立即生效，无需刷新。",
     };
+
+    // 兜底字典就是中文那一份，不再单独抄一遍
+    const FALLBACK = ZH;
 
     const EN = {
       nav: "Native Deep Dive",
@@ -49,8 +52,29 @@ window.__ModuleLoader__.load({
       presetMoss: "Moss",
       presetVine: "Wisteria",
       presetClay: "Clay",
+      presetGroup: "Color set",
+      saveFailed: "Couldn't save — went back to the previous color set.",
       footnote: "Takes effect immediately — no refresh needed.",
     };
+
+    // 下面两组规则由 PALETTE 生成，别手写回去（改一处漏一处就是配色对不上的根源）。
+    const PRESET_TOKEN_CSS = PRESET_ORDER.filter(function (name) {
+      return name !== "default";
+    }).flatMap(function (name) {
+      const pair = PALETTE[name];
+      return [
+        "body[" + SKIN_ATTR + "][" + PRESET_ATTR + '="' + name + '"] { --capy-canvas: ' + pair.light.canvas + "; --capy-surface: " + pair.light.surface + "; }",
+        "body[" + SKIN_ATTR + "][" + PRESET_ATTR + '="' + name + '"][data-ds-dark-theme] { --capy-canvas: ' + pair.dark.canvas + "; --capy-surface: " + pair.dark.surface + "; }",
+      ];
+    });
+
+    const TILE_COLOR_CSS = PRESET_ORDER.flatMap(function (name) {
+      const pair = PALETTE[name];
+      return [
+        '.capy-tile[data-preset="' + name + '"] .capy-tile__pane { --p-canvas: ' + pair.light.canvas + "; --p-card: " + pair.light.surface + "; }",
+        "body[" + SKIN_ATTR + '][data-ds-dark-theme] .capy-tile[data-preset="' + name + '"] .capy-tile__pane { --p-canvas: ' + pair.dark.canvas + "; --p-card: " + pair.dark.surface + "; }",
+      ];
+    });
 
     const CSS = [
       /* ---------------- 1. 配色令牌 ---------------- */
@@ -59,6 +83,9 @@ window.__ModuleLoader__.load({
       "  --capy-radius-inner: 10px;",
       "  --capy-radius-sm: 6px;",
       "  --capy-gap: 8px;",
+      /* 别的壳层皮肤可能已经在窗户四周留了一道边距；自己声明一个（默认 0），
+         需要与它对账时由使用者覆盖，不再去读别人家的私有变量。 */
+      "  --capy-shell-gap: 0px;",
       "  --capy-canvas: #dfe3ea;",
       "  --capy-surface: #ffffff;",
       "  --capy-shadow: inset 0 0 0 0.5px rgba(17, 20, 28, 0.05), 0 1px 2px rgba(17, 20, 28, 0.04), 0 10px 24px rgba(17, 20, 28, 0.05);",
@@ -71,14 +98,7 @@ window.__ModuleLoader__.load({
       "  --capy-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 47%);",
       "}",
       /* 预设不只染外框，卡片底色也跟着走一档，换配色才看得出整体在变 */
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="mist"] { --capy-canvas: #c2e5ff; --capy-surface: #e6f1ff; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="mist"][data-ds-dark-theme] { --capy-canvas: #0d1520; --capy-surface: #17212f; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="moss"] { --capy-canvas: #c4e8d1; --capy-surface: #e6f5ea; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="moss"][data-ds-dark-theme] { --capy-canvas: #0e1512; --capy-surface: #17221c; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="vine"] { --capy-canvas: #e1d9ff; --capy-surface: #f0e9ff; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="vine"][data-ds-dark-theme] { --capy-canvas: #14121f; --capy-surface: #221b2e; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="clay"] { --capy-canvas: #ffdfb5; --capy-surface: #ffeddb; }',
-      "body[" + SKIN_ATTR + '][' + PRESET_ATTR + '="clay"][data-ds-dark-theme] { --capy-canvas: #17120e; --capy-surface: #261c13; }',
+      ...PRESET_TOKEN_CSS,
 
       /* 选中文字也用主题色，避免落到系统默认亮蓝 */
       "body[" + SKIN_ATTR + "] ::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3b6cf6) 26%, transparent); }",
@@ -114,15 +134,15 @@ window.__ModuleLoader__.load({
       "  overflow: hidden !important;",
       "}",
       /* 外缘 8px、列间 4+4：圆角与外部留白都从卡片自己身上出。
-         右边和下边要减掉壳层皮肤自己那道留白（--cherry-gap），
+         右边和下边要减掉壳层自己那道留白（--capy-shell-gap，默认 0），
          否则 10 + 8 会叠成 18px，窗口四周一圈蓝边就不齐了。 */
-      "body[" + SKIN_ATTR + '] [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--cherry-gap, 0px)) var(--capy-gap) !important; }',
-      "body[" + SKIN_ATTR + '] [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--cherry-gap, 0px)) !important; }',
+      "body[" + SKIN_ATTR + '] [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; }',
+      "body[" + SKIN_ATTR + '] [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important; }',
       /* 右侧栏只在有宽度时才画卡片，否则会剩一块 0 宽的高亮条 */
-      "body[" + SKIN_ATTR + '] [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--cherry-gap, 0px)) calc(var(--capy-gap) - var(--cherry-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
+      "body[" + SKIN_ATTR + '] [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
       /* 右栏收起时右侧没人交外边距，正文卡片得自己补到 8px，否则窗口左右两边一边 8 一边 4 */
       "body[" + SKIN_ATTR + '] div:has(> [data-rightbar-col]):not(:has([data-sidebar-right-panel][data-sidebar-right-open])) [class*="centerCol"] {',
-      "  margin-right: calc(var(--capy-gap) - var(--cherry-gap, 0px)) !important;",
+      "  margin-right: calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important;",
       "}",
 
       /* 左栏根节点原先按列宽定宽（比卡片宽 8px），右侧被卡片裁掉，
@@ -185,7 +205,7 @@ window.__ModuleLoader__.load({
       ".capy-sec__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
       ".capy-sec__desc { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }",
       ".capy-sec__foot { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }",
-      ".capy-presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }",
+      ".capy-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }",
       ".capy-tile { appearance: none; -webkit-appearance: none; box-sizing: border-box; width: auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; font: inherit; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; cursor: pointer; text-align: left; transition: background-color 120ms ease-out, border-color 120ms ease-out; }",
       ".capy-tile:hover { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l3); }",
       ".capy-tile:active { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-1)); }",
@@ -197,16 +217,8 @@ window.__ModuleLoader__.load({
       ".capy-tile__col--main { flex: 1 1 auto; }",
       ".capy-tile__col--rail { width: 11%; }",
       ".capy-tile__label { display: flex; align-items: center; gap: 6px; }",
-      '.capy-tile[data-preset="default"] .capy-tile__pane { --p-canvas: #dfe3ea; --p-card: #ffffff; }',
-      '.capy-tile[data-preset="mist"] .capy-tile__pane { --p-canvas: #c2e5ff; --p-card: #e6f1ff; }',
-      '.capy-tile[data-preset="moss"] .capy-tile__pane { --p-canvas: #c4e8d1; --p-card: #e6f5ea; }',
-      '.capy-tile[data-preset="vine"] .capy-tile__pane { --p-canvas: #e1d9ff; --p-card: #f0e9ff; }',
-      '.capy-tile[data-preset="clay"] .capy-tile__pane { --p-canvas: #ffdfb5; --p-card: #ffeddb; }',
-      'body[data-ds-dark-theme] .capy-tile[data-preset="default"] .capy-tile__pane { --p-canvas: #08090b; --p-card: #1c2027; }',
-      'body[data-ds-dark-theme] .capy-tile[data-preset="mist"] .capy-tile__pane { --p-canvas: #0d1520; --p-card: #17212f; }',
-      'body[data-ds-dark-theme] .capy-tile[data-preset="moss"] .capy-tile__pane { --p-canvas: #0e1512; --p-card: #17221c; }',
-      'body[data-ds-dark-theme] .capy-tile[data-preset="vine"] .capy-tile__pane { --p-canvas: #14121f; --p-card: #221b2e; }',
-      'body[data-ds-dark-theme] .capy-tile[data-preset="clay"] .capy-tile__pane { --p-canvas: #17120e; --p-card: #261c13; }',
+      ...TILE_COLOR_CSS,
+      ".capy-sec__warn { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-error, #c4342a); }",
       '@media (prefers-reduced-motion: reduce) { .capy-tile { transition: none !important; } }',
     ].join("\n");
 
@@ -237,8 +249,8 @@ window.__ModuleLoader__.load({
       return PRESET_ORDER.indexOf(value) >= 0 ? value : null;
     }
 
-    // 设置里用户显式选过的那一层才算数；schema 的默认值不算，否则首次安装会把
-    // 本地缓存里已经选好的配色顶成默认。
+    // 只认"用户显式选过的那一层"（snapshot.user）；合并后的快照（snapshot.value）
+    // 里带着 schema 默认值，读它等于把"没选过"当成"选了默认"，本地缓存会被一路顶掉。
     function readConfigPreset(scope) {
       let snap = null;
       try {
@@ -247,10 +259,7 @@ window.__ModuleLoader__.load({
         return null;
       }
       if (!snap) return null;
-      const user = snap.user ? snap.user.preset : undefined;
-      const picked = normalizePreset(user);
-      if (picked) return picked;
-      return normalizePreset(snap.value ? snap.value.preset : undefined);
+      return normalizePreset(snap.user ? snap.user.preset : undefined);
     }
 
     function hasUserPreset(scope) {
@@ -278,7 +287,8 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // 设置是唯一真源，本地缓存只负责首屏抢在设置就绪之前把颜色画上。
+    // 设置是唯一真源，本地缓存只负责首屏抢在设置就绪之前把颜色画上，
+    // 以及把"设置里还没写入过"的老存档提上去（见 apply 里的迁移）。
     // 缓存里的值一律过白名单，写坏了的存档只会退回默认，不会把界面画成没有配色。
     function resolvePreset(scope) {
       return readConfigPreset(scope) || readStoredPreset() || "default";
@@ -379,6 +389,8 @@ window.__ModuleLoader__.load({
       const [preset, setPreset] = React.useState(function () {
         return resolvePreset(scope);
       });
+      // 设置没落盘时给一句提示：光把颜色退回去，人只会以为"点了没反应"
+      const [saveFailed, setSaveFailed] = React.useState(false);
 
       React.useEffect(function () {
         let unsubscribe = null;
@@ -397,24 +409,40 @@ window.__ModuleLoader__.load({
       const onPick = function (next) {
         const previous = preset;
         if (previous === next) return;
+        setSaveFailed(false);
         writeStoredPreset(next);
         setPreset(next);
+
+        // 设置被拒绝时客户端会自己拉回旧配置，这里也把乐观变化退回去，
+        // 免得界面显示的是一个"其实没存上"的颜色。
+        const rollback = function () {
+          setPreset(previous);
+          writeStoredPreset(previous);
+          setSaveFailed(true);
+        };
+
         let result = null;
         try {
           result = writePreset(scope, next);
         } catch (error) {
-          setPreset(previous);
-          writeStoredPreset(previous);
           console.warn("[" + NS + "] 预设没能写进设置", error);
+          rollback();
           return;
         }
-        if (result && typeof result.catch === "function") {
-          result.catch(function (error) {
-            // 设置没落盘就把界面退回上一个值，别让人以为已经保存
-            setPreset(previous);
-            writeStoredPreset(previous);
-            console.warn("[" + NS + "] 预设没能写进设置", error);
-          });
+        // 宿主在"服务端拒绝"时是 resolve(false)，不是 reject，两个都要接住
+        if (result && typeof result.then === "function") {
+          result.then(
+            function (ok) {
+              if (ok === false) {
+                console.warn("[" + NS + "] 预设没能写进设置（被拒绝）");
+                rollback();
+              }
+            },
+            function (error) {
+              console.warn("[" + NS + "] 预设没能写进设置", error);
+              rollback();
+            }
+          );
         }
       };
 
@@ -446,7 +474,13 @@ window.__ModuleLoader__.load({
         ),
         React.createElement(
           "div",
-          { className: "capy-presets", role: "radiogroup", ref: groupRef, onKeyDown: onKeyDown },
+          {
+            className: "capy-presets",
+            role: "radiogroup",
+            "aria-label": t("presetGroup"),
+            ref: groupRef,
+            onKeyDown: onKeyDown,
+          },
           PRESET_ORDER.map(function (id) {
             return React.createElement(PresetTile, {
               key: id,
@@ -457,6 +491,13 @@ window.__ModuleLoader__.load({
             });
           })
         ),
+        saveFailed
+          ? React.createElement(
+              "p",
+              { className: "capy-sec__warn", role: "status", "aria-live": "polite" },
+              t("saveFailed")
+            )
+          : null,
         React.createElement("p", { className: "capy-sec__foot" }, t("footnote"))
       );
     }
@@ -478,28 +519,38 @@ window.__ModuleLoader__.load({
         };
       }, "dsh-capybara-theme: skin stylesheet");
 
-      const scope = services.configForms.get(SETTINGS_NAMESPACE);
+      // 设置接口拿不到时（老宿主、接口改名）也要把配色画上，不要整块皮肤跟着消失
+      let scope = null;
+      try {
+        scope = services.configForms.get(SETTINGS_NAMESPACE);
+      } catch (error) {
+        console.warn("[" + NS + "] 读不到设置接口，这轮只上配色、不挂设置项", error);
+      }
 
       ctx.effect(function () {
         paintPreset(resolvePreset(scope));
         let unsubscribe = null;
-        try {
-          unsubscribe = scope.subscribe(function () {
-            paintPreset(resolvePreset(scope));
-          });
-        } catch (error) {
-          unsubscribe = null;
-        }
-        // 老版本只在本地缓存里存过选择，这里补写一次设置，让之后两边口径一致。
-        // 只在设置还停在默认值时才补：设置里已经有别的值（哪怕是文件写进来的）就不该被缓存盖掉。
-        if (!hasUserPreset(scope) && readConfigPreset(scope) === PRESET_ORDER[0]) {
-          const stored = readStoredPreset();
-          if (stored) {
-            try {
-              const result = writePreset(scope, stored);
-              if (result && typeof result.catch === "function") result.catch(function () {});
-            } catch (error) {
-              /* 设置服务不可用时继续用缓存，界面照常 */
+        if (scope) {
+          try {
+            unsubscribe = scope.subscribe(function () {
+              paintPreset(resolvePreset(scope));
+            });
+          } catch (error) {
+            unsubscribe = null;
+          }
+          // 老版本只在本地缓存里存过选择，这里补写一次设置，让之后两边口径一致。
+          // 只在设置里还没有"用户显式选过"的值时才补；已经被配置文件写过的不该被缓存盖掉。
+          if (!hasUserPreset(scope)) {
+            const stored = readStoredPreset();
+            if (stored) {
+              try {
+                const result = writePreset(scope, stored);
+                if (result && typeof result.then === "function") {
+                  result.then(function () {}, function () {});
+                }
+              } catch (error) {
+                /* 设置服务不可用时继续用缓存，界面照常 */
+              }
             }
           }
         }
@@ -521,28 +572,37 @@ window.__ModuleLoader__.load({
         };
       }, "dsh-capybara-theme: locale");
 
-      services.slots.inject("settings.section", function () {
-        return services.slots.register(
-          {
-            name: "settings.section",
-            id: "capybara-theme",
-            order: 15,
-            label: function () {
-              return t("nav");
+      if (scope) {
+        services.slots.inject("settings.section", function () {
+          return services.slots.register(
+            {
+              name: "settings.section",
+              id: "capybara-theme",
+              order: 15,
+              label: function () {
+                return t("nav");
+              },
+              locale: NS,
+              inject: function () {
+                return { scope: scope, t: t };
+              },
             },
-            locale: NS,
-            inject: function () {
-              return { scope: scope, t: t };
-            },
-          },
-          PresetSection
-        );
-      });
+            PresetSection
+          );
+        });
+      }
     }
 
     return {
       inject: ["slots", "configForms", "locale"],
       apply: apply,
+      // 给 scripts/check.mjs 用的静态自检数据（宿主不读，改动配色后用它核对各处是否对得上）
+      __capyCheck: {
+        presetOrder: PRESET_ORDER,
+        palette: PALETTE,
+        css: CSS,
+        locales: { zh: ZH, en: EN },
+      },
     };
   },
 });

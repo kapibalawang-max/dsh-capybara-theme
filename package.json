@@ -1,6 +1,6 @@
 {
   "name": "dsh-capybara-theme",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "原生改造：给 DeepSeek Harness 的三栏界面套上圆角卡片与配色预设。",
   "keywords": [
     "deepseek-harness",
@@ -21,6 +21,11 @@
   "license": "MIT",
   "icon": "./icon.svg",
   "main": "index.js",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "test": "node scripts/check.mjs && node scripts/smoke.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -41,6 +46,8 @@
     "preview/theme-dark.png",
     "preview/before.png",
     "preview/after.png",
+    "scripts/check.mjs",
+    "scripts/smoke.mjs",
     "assets"
   ],
   "dsh": {

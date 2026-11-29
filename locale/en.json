@@ -11,5 +11,7 @@
   "presetMoss": "Moss",
   "presetVine": "Wisteria",
   "presetClay": "Clay",
-  "footnote": "Takes effect immediately — no refresh needed."
+  "footnote": "Takes effect immediately — no refresh needed.",
+  "presetGroup": "Color set",
+  "saveFailed": "Couldn't save — went back to the previous color set."
 }

@@ -11,5 +11,7 @@
   "presetMoss": "苔绿",
   "presetVine": "藤紫",
   "presetClay": "陶橙",
-  "footnote": "选好立即生效，无需刷新。"
+  "footnote": "选好立即生效，无需刷新。",
+  "presetGroup": "配色",
+  "saveFailed": "没能保存，已退回上一个配色。"
 }
