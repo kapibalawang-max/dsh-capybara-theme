@@ -212,12 +212,15 @@ check("裁切：不替宿主决定 overflow", () => {
   return "交给宿主";
 });
 
-check("选择器：_root 只认左栏直接子节点", () => {
-  const hit = /\[class\*="sidebarCol"\]\s*>\s*\[class\*="_root"\]/.test(css);
-  assert(hit, "_root 规则又写成后代选择器了（会误伤左栏里其它包的 *_root 节点）");
-  const loose = /\[class\*="sidebarCol"\]\s+\[class\*="_root"\]/.test(css);
-  assert(!loose, "还留着后代选择器版本");
-  return "直接子节点";
+check("左栏：_root 走插槽锚点，只夹上限不压宽度", () => {
+  // 左栏根节点不是 sidebarCol 的直接子节点：中间隔着 sidebar 插槽那层 div（display:contents）。
+  // 写成 `sidebarCol > _root` 匹配不到，根节点按列宽多出 12px，右侧内边距就被卡片裁掉了。
+  const rule = css.match(/(\[class\*="sidebarCol"\][^{}]*\[class\*="_root"\][^{}]*)\{([^}]*)\}/);
+  assert(rule !== null, "找不到左栏根节点规则");
+  assert(/\[data-slot="sidebar"\]/.test(rule[1]), "选择器没走 sidebar 插槽锚点，> 那层匹配不到 _root");
+  assert(!/(^|[^-])width:\s*\d/.test(rule[2]), "又给左栏根节点压了固定 width，右侧内边距会被挤掉");
+  assert(/max-width:\s*100%/.test(rule[2]), "丢了 max-width:100%，根节点会宽出卡片 12px");
+  return "夹上限";
 });
 
 check("卸载：设置项注册挂在自己的 effect 里", () => {

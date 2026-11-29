@@ -152,11 +152,12 @@ window.__ModuleLoader__.load({
       "  margin-right: calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important;",
       "}",
 
-      /* 左栏根节点原先按列宽定宽（比卡片宽 8px），右侧被卡片裁掉，
-         导致内容右贴边。这里让它回到卡片宽度，左右留白对称。
-         用「直接子节点」限定：_root 是宿主 CSS Modules 的通用后缀，写成后代选择器
-         会连左栏里其它包里叫 *_root 的节点一起改宽。 */
-      SKIN_SELECTOR + ' [class*="sidebarCol"] > [class*="_root"] { width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; }',
+      /* 左栏根节点按「列宽」定宽，比卡片宽 12px，右侧 12px 连同它自己的 8px 内边距
+         一起被卡片裁掉，内容看起来贴着右边。这里只夹上限、不改宽度本身：
+         max-width 让它收到卡片宽度内，padding 保住；不动 width 是为了不打断宿主
+         收起/展开时对 width 的过渡。锚点用 sidebar 插槽的 data-slot，_root 是宿主
+         CSS Modules 的通用后缀，裸后代选择器会误伤左栏里其它包的 *_root。 */
+      SKIN_SELECTOR + ' [class*="sidebarCol"] [data-slot="sidebar"] > [class*="_root"] { max-width: 100% !important; box-sizing: border-box !important; }',
       /* 输入框上方那道渐隐遮罩是宿主写死的纯白，深色卡看不出、浅色预设里就成了一条白带，
          换成卡片底色，遮罩该起的作用（挡住滚上来的内容）不变。 */
       SKIN_SELECTOR + ' [class*="composerSeat"] {',
