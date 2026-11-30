@@ -99,8 +99,6 @@ check("预设清单：每套都有中英文案", () => {
       const text = dict[camel(name)];
       assert(typeof text === "string" && text.trim().length > 0, `${tag} 少了 ${camel(name)}`);
     }
-    assert(typeof zhJson[camel(name)] === "string" && zhJson[camel(name)].length > 0, `locale/zh.json 少了 ${camel(name)}`);
-    assert(typeof enJson[camel(name)] === "string" && enJson[camel(name)].length > 0, `locale/en.json 少了 ${camel(name)}`);
   }
   return "齐";
 });
@@ -161,12 +159,15 @@ check("锚点：宿主元素标记一个不少", () => {
     "data-rightbar-col",
     "data-sidebar-right-panel",
     "data-sidebar-right-session",
-    "data-sidebar-right-open",
+    'data-slot="root"',
+    "data-sidebar-collapsed",
+    "data-rightbar-collapsed",
     "data-dockkit-pane",
     "data-dockkit-column",
     "composerSeat",
     "data-plugin-panel",
     "data-plugin-body",
+    "dfx-root",
     "pageBar",
     "data-sidebar-drawer",
     "sidebarCol",
@@ -205,6 +206,36 @@ check("覆盖：皮肤规则都挂在 html 前缀下", () => {
   assert(bare.length === 0, `还有 ${bare.length} 条规则没挂 html 前缀，加载顺序一变就会被抢回去`);
   assert(css.includes("html body[data-capy-skin]"), "SKIN_SELECTOR 丢了 html 前缀");
   return "全部 (0,1,2) 起";
+});
+
+check("性能：不用 :has() 祖先匹配", () => {
+  // :has(> …) 会在任何 DOM 变动时重算整棵子树。实测长列表整页刷新时，
+  // 带它的版本样式重算 19–20ms，去掉后 11.6–12.1ms。折叠状态改读宿主写在外框上的 data- 属性。
+  assert(!css.includes(":has("), "又用回了 :has() 祖先选择器，整页刷新会慢半拍");
+  assert(/\[data-slot="root"\] > \[class\*="frame"\]/.test(css), "画布没挂到外框的 data-slot 锚点上");
+  return "零 :has";
+});
+
+check("内缩：正文列不再被卡片内缩吃掉最小宽度", () => {
+  // 宿主给正文列的最小宽度是 400px，列间距必须由相邻列各出一份，
+  // 正文列自己只在窗口边缘那侧留白；否则窄窗 + 开右栏时正文列只剩 388。
+  assert(
+    /\[class\*="sidebarCol"\] \{ margin: var\(--capy-gap\) var\(--capy-gap\)/.test(css),
+    "左栏没有交出完整的 8px 列间距"
+  );
+  assert(
+    /\[class\*="centerCol"\] \{ margin: var\(--capy-gap\) 0 /.test(css),
+    "正文列左右还挂着内缩，最小宽度会被吃掉"
+  );
+  assert(
+    /\[class\*="frame"\]\[data-rightbar-collapsed="true"\] \[class\*="centerCol"\]/.test(css),
+    "右栏收起时没有补右边距，窗口左右会一边 8 一边 0"
+  );
+  assert(
+    /\[class\*="frame"\]\[data-sidebar-collapsed="true"\] \[class\*="centerCol"\]/.test(css),
+    "侧栏收起时没有补左边距，窗口左右会一边 4 一边 8"
+  );
+  return "列间 8 / 边缘 8";
 });
 
 check("裁切：不替宿主决定 overflow", () => {
@@ -260,28 +291,30 @@ check("包：补丁插入的 id 与包名一致", () => {
   return pkg.name;
 });
 
-check("文案：三处键位一致", () => {
+check("文案：界面文案只有代码一份，locale 只放宿主读的标题与说明", () => {
+  // 宿主只从 locale/*.json 里读 title / description（插件列表与市场卡片用），
+  // 其余界面文案在 client.js 的字典里。早先三份全抄一遍，改一句话要动三处，现在只抄这两个。
+  const expected = ["description", "title"];
+  for (const [tag, json] of [
+    ["zh", zhJson],
+    ["en", enJson],
+  ]) {
+    const keys = Object.keys(json).sort();
+    assert(
+      JSON.stringify(keys) === JSON.stringify(expected),
+      `locale/${tag}.json 只该有 title/description，实际：${keys.join(", ")}`
+    );
+    assert(typeof json.description === "string" && json.description.trim().length > 0, `locale/${tag}.json 少了 description`);
+  }
+  assert(zhJson.title === locales.zh.title, `中文标题对不上：locale「${zhJson.title}」/ 代码「${locales.zh.title}」`);
+  assert(enJson.title === locales.en.title, `英文标题对不上：locale「${enJson.title}」/ 代码「${locales.en.title}」`);
   const clientKeys = Object.keys(locales.zh).sort();
   const clientEnKeys = Object.keys(locales.en).sort();
-  const jsonZh = Object.keys(zhJson).filter((k) => k !== "meta").sort();
-  const jsonEn = Object.keys(enJson).filter((k) => k !== "meta").sort();
   assert(
     JSON.stringify(clientKeys) === JSON.stringify(clientEnKeys),
     `中英文键位不一致：${clientKeys.filter((k) => !clientEnKeys.includes(k)).join(", ")}`
   );
-  assert(
-    JSON.stringify(clientKeys) === JSON.stringify(jsonZh),
-    `locale/zh.json 与代码里的中文键位不一致：${jsonZh.filter((k) => !clientKeys.includes(k)).join(", ")}`
-  );
-  assert(
-    JSON.stringify(clientKeys) === JSON.stringify(jsonEn),
-    `locale/en.json 与代码里的英文键位不一致：${jsonEn.filter((k) => !clientKeys.includes(k)).join(", ")}`
-  );
-  const missingMeta = ["title", "description"].filter(
-    (k) => !zhJson.meta || typeof zhJson.meta[k] !== "string" || !enJson.meta || typeof enJson.meta[k] !== "string"
-  );
-  assert(missingMeta.length === 0, `meta 少了：${missingMeta.join(", ")}`);
-  return clientKeys.length + " 个键";
+  return clientKeys.length + " 个界面键 + 2 个宿主字段";
 });
 
 check("设置项：注册形状没变", () => {

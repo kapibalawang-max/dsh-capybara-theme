@@ -1,17 +1,4 @@
 {
-  "meta": {
-    "title": "原生改造",
-    "description": "把三栏界面收成圆角卡片，并提供五套配色预设。"
-  },
-  "nav": "原生改造",
   "title": "原生改造",
-  "desc": "为界面选择一套配色。",
-  "presetDefault": "默认",
-  "presetMist": "雾蓝",
-  "presetMoss": "苔绿",
-  "presetVine": "藤紫",
-  "presetClay": "陶橙",
-  "footnote": "选好立即生效，无需刷新。",
-  "presetGroup": "配色",
-  "saveFailed": "没能保存，已退回上一个配色。"
+  "description": "把三栏界面收成圆角卡片，并提供五套配色预设。"
 }

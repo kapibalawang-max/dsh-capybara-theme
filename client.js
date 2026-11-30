@@ -119,9 +119,9 @@ window.__ModuleLoader__.load({
       "  --dsw-alias-bg-base: var(--capy-canvas);",
       "}",
       /* 外框自己会被别的壳层皮肤刷成灰，令牌救不回来，只能直接给外框上色。
-         两条 :has 并列取其一（有右栏时命中前者，抽屉态命中后者），少一条宿主改版就少一半着色。 */
-      SKIN_SELECTOR + ' div:has(> [data-rightbar-col]),',
-      SKIN_SELECTOR + ' div:has(> [class*="centerCol"]) {',
+         定位走宿主写死的 data-slot="root" 直接子节点，不用 :has(> …) 去猜谁是外框：
+         祖先 :has 每改一次 DOM 都要把整棵子树重算一遍，长列表滚动时白白多花一半样式时间。 */
+      SKIN_SELECTOR + ' [data-slot="root"] > [class*="frame"] {',
       "  background: var(--capy-canvas) !important;",
       "}",
 
@@ -140,15 +140,28 @@ window.__ModuleLoader__.load({
          overflow:hidden），我们再叠一条 !important 只会把「从列里越界画出来的东西」
          （焦点环、行内下拉、拖拽预览）一起裁掉，宿主以后改回 visible 也会被我们压住。 */
       "}",
-      /* 外缘 8px、列间 4+4：圆角与外部留白都从卡片自己身上出。
+      /* 卡片换成带色底之后，宿主那档三级灰字（分组标题、时间戳）从白底 3.71 掉到 3.1–3.3，
+         低于正文 4.5 的可读线。只在浅色卡片范围内把这一档压深，深色本来就 6.5 以上不动。 */
+      SKIN_SELECTOR + ':not([data-ds-dark-theme]) [class*="sidebarCol"],',
+      SKIN_SELECTOR + ':not([data-ds-dark-theme]) [class*="centerCol"],',
+      SKIN_SELECTOR + ':not([data-ds-dark-theme]) [data-rightbar-col] {',
+      "  --dsw-alias-label-tertiary: #666a72;",
+      "}",
+      /* 外缘 8px、列间 8px：窗口边缘那一道留在卡片自己身上，列与列之间的缝隙由
+         「左边列的右外边距 + 右边列的左外边距」各出一份，正文列两侧不再被内缩吃掉。
+         宿主给正文列的最小宽度是 400px，之前 4+4 的内缩让它在窄窗 + 开右栏时只剩 388。
          右边和下边要减掉壳层自己那道留白（--capy-shell-gap，默认 0），
          否则 10 + 8 会叠成 18px，窗口四周一圈蓝边就不齐了。 */
-      SKIN_SELECTOR + ' [class*="sidebarCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; }',
-      SKIN_SELECTOR + ' [class*="centerCol"] { margin: var(--capy-gap) calc(var(--capy-gap) / 2) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important; }',
+      SKIN_SELECTOR + ' [class*="sidebarCol"] { margin: var(--capy-gap) var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; }',
+      SKIN_SELECTOR + ' [class*="centerCol"] { margin: var(--capy-gap) 0 calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) 0 !important; }',
       /* 右侧栏只在有宽度时才画卡片，否则会剩一块 0 宽的高亮条 */
-      SKIN_SELECTOR + ' [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) / 2) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
-      /* 右栏收起时右侧没人交外边距，正文卡片得自己补到 8px，否则窗口左右两边一边 8 一边 4 */
-      SKIN_SELECTOR + ' div:has(> [data-rightbar-col]):not(:has([data-sidebar-right-panel][data-sidebar-right-open])) [class*="centerCol"] {',
+      SKIN_SELECTOR + ' [data-rightbar-col] { margin: var(--capy-gap) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) var(--capy-gap) !important; background: transparent !important; box-shadow: none !important; overflow: visible !important; }',
+      /* 侧栏收成抽屉时左边没人交外边距，正文卡片自己补到 8px；右栏收起时同理补右边，
+         否则窗口左右一边 8 一边 4。折叠状态读宿主写在外框上的 data- 属性，不自己算窗口宽度。 */
+      SKIN_SELECTOR + ' [data-slot="root"] > [class*="frame"][data-sidebar-collapsed="true"] [class*="centerCol"] {',
+      "  margin-left: calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important;",
+      "}",
+      SKIN_SELECTOR + ' [data-slot="root"] > [class*="frame"][data-rightbar-collapsed="true"] [class*="centerCol"] {',
       "  margin-right: calc(var(--capy-gap) - var(--capy-shell-gap, 0px)) !important;",
       "}",
 
@@ -168,6 +181,9 @@ window.__ModuleLoader__.load({
       SKIN_SELECTOR + ' [data-plugin-panel],',
       SKIN_SELECTOR + ' [data-plugin-body],',
       SKIN_SELECTOR + ' [class*="pageBar"]::before { background: var(--capy-surface) !important; }',
+      /* 文件浏览器这一页自己刷了纯白（深色是纯灰）的整页底，彩色预设下会在卡片里留一块白板、
+         四周竖边和卡片底色断层。把它拉回卡片底色，只认这一页自己的根容器。 */
+      SKIN_SELECTOR + ' [class*="centerCol"] .dfx-root { background-color: var(--capy-surface) !important; }',
 
       /* 抽屉模式下左栏是浮层，不参与画布留白 */
       SKIN_SELECTOR + ' div[data-sidebar-drawer] [class*="sidebarCol"] {',
@@ -215,7 +231,9 @@ window.__ModuleLoader__.load({
       ".capy-sec__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 600; color: var(--dsw-alias-label-primary); }",
       ".capy-sec__desc { margin: 0; font-size: 13px; line-height: 20px; color: var(--dsw-alias-label-secondary); }",
       ".capy-sec__foot { margin: 0; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }",
-      ".capy-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }",
+      /* 五套预设是固定数量：卡宽 96 时设置弹窗里只能排四张，第二行孤零零剩一张。
+         收到 88 刚好一行五张，再窄就退成 3+2，不会落到 4+1。 */
+      ".capy-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 12px; }",
       ".capy-tile { appearance: none; -webkit-appearance: none; box-sizing: border-box; width: auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px; font: inherit; font-size: 13px; line-height: 18px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; cursor: pointer; text-align: left; transition: background-color 120ms ease-out, border-color 120ms ease-out; }",
       ".capy-tile:hover { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l3); }",
       ".capy-tile:active { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-bg-layer-1)); }",
